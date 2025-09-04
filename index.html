@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QR Code Scanner from Image or Clipboard</title>
+  <script src="https://unpkg.com/jsqr/dist/jsQR.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 2em;
+    }
+
+    #canvas {
+      display: none;
+    }
+
+    #result {
+      margin-top: 20px;
+      font-size: 1.1em;
+      padding: 10px;
+      border: 1px solid #ccc;
+      width: 80%;
+      margin: auto;
+    }
+
+    .insecure {
+      color: red;
+    }
+
+    .secure {
+      color: green;
+    }
+
+    .upload-area {
+      border: 2px dashed #aaa;
+      padding: 20px;
+      width: 80%;
+      margin: 20px auto;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>📷 QR Code Scanner</h1>
+  <p>Upload or paste an image containing a QR code.</p>
+
+  <div class="upload-area" id="uploadArea">
+    <p>Click to upload or paste an image here (Ctrl+V)</p>
+    <input type="file" accept="image/*" id="fileInput" style="display: none;">
+  </div>
+
+  <canvas id="canvas"></canvas>
+  <div id="result"></div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const uploadArea = document.getElementById("uploadArea");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const resultDiv = document.getElementById("result");
+
+    function checkSecurity(url) {
+      if (url.startsWith("http://")) {
+        return '<span class="insecure">⚠️ Insecure (HTTP) - Do NOT enter sensitive information!</span>';
+      } else if (url.startsWith("https://")) {
+        return '<span class="secure">🔒 Secure (HTTPS) - Proceed with caution.</span>';
+      } else {
+        return '❓ Not a web link or unknown format.';
+      }
+    }
+
+    function scanImageFromFile(file) {
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, img.width, img.height);
+        const code = jsQR(imageData.data, img.width, img.height);
+
+        if (code) {
+          const status = checkSecurity(code.data);
+          resultDiv.innerHTML =
+            `<strong>Decoded QR Code:</strong><br>${code.data}<br><br>` +
+            `<strong>Status:</strong><br>${status}`;
+        } else {
+          resultDiv.innerHTML = "❌ No QR code found in the image.";
+        }
+      };
+      img.src = URL.createObjectURL(file);
+    }
+
+    // Handle file upload
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (file) scanImageFromFile(file);
+    });
+
+    // Handle paste from clipboard
+    document.addEventListener("paste", async (event) => {
+      const items = event.clipboardData.items;
+      for (const item of items) {
+        if (item.type.indexOf("image") !== -1) {
+          const file = item.getAsFile();
+          scanImageFromFile(file);
+          break;
+        }
+      }
+    });
+
+    // Click on upload area triggers file input
+    uploadArea.addEventListener("click", () => {
+      fileInput.click();
+    });
+  </script>
+</body>
+</html>
